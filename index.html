@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Naval HydroSoft STL – Simulador de Estabilidad (v16)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<style>
+    :root {
+        --primary-bg: #f5f7fa;
+        --nav-bg: #0a192f;
+        --panel-header: #112240;
+    }
+    body { 
+        font-family: Arial, sans-serif; 
+        background: var(--primary-bg); 
+        font-size: 0.85rem;
+    }
+    .navbar { background-color: var(--nav-bg) !important; color: white; }
+    .navbar-brand { font-weight: bold; font-size: 1.2rem; }
+    
+    .card {
+        border-radius: 8px;
+        border: 1px solid #e1e4e8;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        margin-bottom: 15px;
+    }
+    .card-header {
+        background-color: var(--panel-header);
+        color: white;
+        font-weight: bold;
+        padding: 8px 15px;
+        font-size: 0.9rem;
+        border-radius: 8px 8px 0 0 !important;
+    }
+    .form-label { font-weight: bold; margin-bottom: 2px; font-size: 0.8rem; }
+    .form-control { font-size: 0.85rem; padding: 4px 8px; }
+    
+    .table td, .table th { font-size: 10px; vertical-align: middle; padding: 6px;}
+    
+    /* 3D Viewer Container */
+    #viewer3d-container {
+        width: 100%;
+        height: 350px;
+        background: linear-gradient(to bottom, #87CEEB 0%, #1c4966 100%);
+        position: relative;
+        border-radius: 0 0 8px 8px;
+        overflow: hidden;
+    }
+    .overlay-panel {
+        position: absolute;
+        top: 15px;
+        background: rgba(0, 0, 0, 0.7);
+        color: #00ffcc;
+        padding: 5px 15px;
+        border-radius: 5px;
+        font-family: monospace;
+        font-weight: bold;
+        z-index: 10;
+        text-align: center;
+    }
+    .overlay-left { left: 15px; }
+    .overlay-right { right: 15px; }
+    
+    input.theta { width: 60px; text-align: center; }
+    h5.resultado { font-weight: bold; font-size: 1.1rem; margin-top: 10px; padding: 5px;}
+</style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark mb-3 p-2">
+    <div class="container-fluid">
+        <span class="navbar-brand">⚓ Naval HydroSoft STL - Práctica de Estabilidad (v16)</span>
+        <div>
+            <button class="btn btn-success btn-sm" id="generarPDF">Generar Informe PDF</button>
+        </div>
+    </div>
+</nav>
+
+<div class="container-fluid px-4">
+    <div class="row">
+        
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">1. DATOS DEL MODELO</div>
+                <div class="card-body py-2">
+                    <div class="row">
+                        <div class="col-4 mb-2">
+                            <label class="form-label">Δ (kg)</label>
+                            <input type="number" id="delta" value="22.267" class="form-control">
+                        </div>
+                        <div class="col-4 mb-2">
+                            <label class="form-label">KMt (m)</label>
+                            <input type="number" id="KMt" value="0.248" class="form-control">
+                        </div>
+                        <div class="col-4 mb-2">
+                            <label class="form-label text-primary">Calado (mm)</label>
+                            <input type="number" id="calado" value="315" class="form-control border-primary">
+                        </div>
+                        
+                        <div class="col-4 mb-2">
+                            <label class="form-label">d (mm)</label>
+                            <input type="number" id="d" value="270" class="form-control">
+                        </div>
+                        <div class="col-4 mb-2">
+                            <label class="form-label">w base (kg)</label>
+                            <input type="number" id="peso" value="0.2" class="form-control">
+                        </div>
+                        <div class="col-4 mb-2">
+                            <label class="form-label">N° cargas</label>
+                            <input type="number" id="numCargas" value="3" min="1" class="form-control">
+                        </div>
+                        
+                        <div class="col-4 mb-2">
+                            <label class="form-label text-success">Eslora (m)</label>
+                            <input type="number" step="0.01" id="eslora" value="1.50" class="form-control border-success">
+                        </div>
+                        <div class="col-4 mb-2">
+                            <label class="form-label text-success">Manga (m)</label>
+                            <input type="number" step="0.01" id="manga" value="0.50" class="form-control border-success">
+                        </div>
+                        <div class="col-4 mb-2">
+                            <label class="form-label text-success">Puntal (m)</label>
+                            <input type="number" step="0.01" id="puntal" value="0.40" class="form-control border-success">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">2. ENSAYO EXPERIMENTAL</div>
+                <div class="card-body p-0">
+                    <div class="p-2 bg-light fw-bold text-center border-bottom" style="font-size: 11px;">Tabla Babor → Estribor</div>
+                    <div class="table-responsive">
+                        <table class="table table-bordered mb-0 text-center" id="tablaBaborEstribor">
+                            <thead class="table-dark">
+                                <tr><th>n</th><th>w (kg)</th><th>d (mm)</th><th>w·d</th><th>Δ</th><th>θ (°)</th><th>Δ·tanθ</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="p-2 bg-light fw-bold text-center border-bottom border-top mt-2" style="font-size: 11px;">Tabla Estribor → Babor</div>
+                    <div class="table-responsive">
+                        <table class="table table-bordered mb-0 text-center" id="tablaEstriborBabor">
+                            <thead class="table-dark">
+                                <tr><th>n</th><th>w (kg)</th><th>d (mm)</th><th>w·d</th><th>Δ</th><th>θ (°)</th><th>Δ·tanθ</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header text-center">VISUALIZACIÓN DEL MODELO 3D</div>
+                <div id="viewer3d-container">
+                    <div class="overlay-panel overlay-left">
+                        <small>Escora actual</small><br>
+                        <span id="ui-escora" style="font-size: 1.5rem;">0.00°</span>
+                    </div>
+                    <div class="overlay-panel overlay-right">
+                        <small>Clinómetro digital</small><br>
+                        <span id="ui-clinometro" style="font-size: 1.5rem;">0.00°</span><br>
+                        <button id="btn-gyro" class="btn btn-outline-info btn-sm mt-1 py-0 px-2" style="font-size: 0.65rem;" onclick="activarGiroscopio()">Activar Giroscopio</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header text-center">GRÁFICA Δ·tanθ vs w·d</div>
+                <div class="card-body">
+                    <canvas id="grafica" width="600" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3">
+            <div class="card h-100">
+                <div class="card-header">3. RESULTADOS CALCULADOS</div>
+                <div class="card-body">
+                    <h5 class="resultado text-primary bg-light border rounded" id="pendiente">Pendiente: --</h5>
+                    <h5 class="resultado text-success bg-light border rounded" id="GMt">GMt: -- mm</h5>
+                    <h5 class="resultado text-danger bg-light border rounded" id="KG">KG: -- mm</h5>
+                    
+                    <div class="alert alert-info mt-4 text-center" style="font-size: 12px;">
+                        Modifica las dimensiones, el calado, o los ángulos (θ) para interactuar con el modelo. Usa el botón "Activar Giroscopio" en celular.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+// ==========================================
+// 1. LÓGICA DE THREE.JS (VISUALIZACIÓN 3D Y BLOQUE DINÁMICO ESCALADO)
+// ==========================================
+let scene, camera, renderer, shipModel, controls;
+window.currentHeelAngle = 0; // Guardar ángulo actual de inclinación
+const viewerContainer = document.getElementById('viewer3d-container');
+
+function init3D() {
+    scene = new THREE.Scene();
+    
+    camera = new THREE.PerspectiveCamera(45, viewerContainer.clientWidth / viewerContainer.clientHeight, 0.1, 1000);
+    camera.position.set(0, 150, 400);
+
+    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    renderer.setSize(viewerContainer.clientWidth, viewerContainer.clientHeight);
+    viewerContainer.appendChild(renderer.domElement);
+
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(100, 200, 50);
+    scene.add(dirLight);
+
+    // Plano de agua transparente para el calado
+    const waterGeo = new THREE.PlaneGeometry(4000, 4000);
+    const waterMat = new THREE.MeshBasicMaterial({ color: 0x1ca3ec, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+    const waterPlane = new THREE.Mesh(waterGeo, waterMat);
+    waterPlane.rotation.x = -Math.PI / 2;
+    waterPlane.position.y = 0; 
+    scene.add(waterPlane);
+
+    const loader = new THREE.STLLoader();
+    // Intenta cargar el STL
+    loader.load('buque.stl', function (geometry) {
+        const material = new THREE.MeshStandardMaterial({ color: 0xff6600, metalness: 0.3, roughness: 0.4 });
+        const mesh = new THREE.Mesh(geometry, material);
+        
+        geometry.computeBoundingBox();
+        const size = new THREE.Vector3();
+        geometry.boundingBox.getSize(size);
+        
+        // Autoescalado
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const scale = 150 / maxDim; 
+        window.shipModelHeight = size.y * scale; 
+        
+        const center = new THREE.Vector3();
+        geometry.boundingBox.getCenter(center);
+        mesh.position.sub(center); 
+        
+        const pivot = new THREE.Group();
+        pivot.scale.set(scale, scale, scale);
+        scene.add(pivot);
+        pivot.add(mesh);
+        
+        shipModel = pivot; 
+        shipModel.isFallbackBlock = false;
+        updateShipDraft(); 
+    }, undefined, function () {
+        // Si falla el STL, crea bloque
+        createOrUpdateBlock();
+    });
+
+    const gridHelper = new THREE.GridHelper(500, 50, 0x000000, 0x000000);
+    gridHelper.material.opacity = 0.2;
+    gridHelper.material.transparent = true;
+    gridHelper.position.y = -20;
+    scene.add(gridHelper);
+
+    animate3D();
+}
+
+function animate3D() {
+    requestAnimationFrame(animate3D);
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+function updateShipHeel(angleDegrees) {
+    window.currentHeelAngle = angleDegrees;
+    if(shipModel) {
+        shipModel.rotation.z = THREE.MathUtils.degToRad(-angleDegrees);
+    }
+    // Solo actualiza la "Escora actual", el clinómetro lo maneja el giroscopio ahora
+    document.getElementById('ui-escora').innerText = angleDegrees.toFixed(2) + "°";
+}
+
+// ==========================================
+// 1.5 GIROSCOPIO / SENSOR DEL DISPOSITIVO
+// ==========================================
+function activarGiroscopio() {
+    const btn = document.getElementById('btn-gyro');
+    
+    // Si el navegador requiere permisos explícitos (iOS 13+)
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission()
+            .then(permissionState => {
+                if (permissionState === 'granted') {
+                    window.addEventListener('deviceorientation', manejarGiroscopio);
+                    btn.style.display = 'none'; // Ocultar botón si tuvo éxito
+                } else {
+                    alert('Permiso denegado para el sensor de inclinación.');
+                }
+            })
+            .catch(console.error);
+    } else {
+        // Navegadores normales / Android
+        window.addEventListener('deviceorientation', manejarGiroscopio);
+        btn.style.display = 'none'; // Ocultar botón si tuvo éxito
+    }
+}
+
+function manejarGiroscopio(event) {
+    // La propiedad 'gamma' detecta la inclinación lateral (izquierda-derecha)
+    let tilt = event.gamma; 
+    
+    if (tilt !== null && tilt !== undefined) {
+        // Formatear a dos decimales y actualizar el panel
+        document.getElementById('ui-clinometro').innerText = tilt.toFixed(2) + "°";
+    }
+}
+
+// ==========================================
+
+// Genera un bloque nuevo, destruyendo el anterior, con medidas exactas escaladas
+function createOrUpdateBlock() {
+    const eslora = parseFloat(document.getElementById('eslora').value) || 1.5;
+    const manga = parseFloat(document.getElementById('manga').value) || 0.5;
+    const puntal = parseFloat(document.getElementById('puntal').value) || 0.4;
+
+    // Remover modelo anterior limpio de la memoria de la escena si existe
+    if (shipModel) {
+        if (!shipModel.isFallbackBlock) return; // Si es un STL real cargado, no lo sobreescribimos
+        scene.remove(shipModel);
+    }
+
+    // Crear nueva geometría
+    const geo = new THREE.BoxGeometry(manga, puntal, eslora);
+    const mat = new THREE.MeshStandardMaterial({color: 0xff6600});
+    const mesh = new THREE.Mesh(geo, mat);
+    
+    // Crear pivote
+    const pivot = new THREE.Group();
+    
+    // Autoescalar el bloque para que siempre mida un máximo de 150 unidades en pantalla
+    const maxDim = Math.max(eslora, manga, puntal);
+    const scale = 150 / maxDim;
+    pivot.scale.set(scale, scale, scale);
+    
+    scene.add(pivot);
+    pivot.add(mesh);
+    
+    shipModel = pivot;
+    shipModel.isFallbackBlock = true;
+    window.shipModelHeight = puntal * scale; // Guardar la altura real escalada en pantalla
+    
+    // Aplicar calado e inclinación actual
+    updateShipDraft();
+    updateShipHeel(window.currentHeelAngle);
+}
+
+// Calcula el nivel de agua en base al Puntal
+function updateShipDraft() {
+    if (shipModel && window.shipModelHeight) {
+        const caladoVal_mm = parseFloat(document.getElementById('calado').value) || 0;
+        let puntalRef_mm = 500; // Valor por defecto si es el STL
+        
+        if (shipModel.isFallbackBlock) {
+            const puntal_m = parseFloat(document.getElementById('puntal').value) || 0.4;
+            puntalRef_mm = puntal_m * 1000; // Convertimos Puntal (m) a mm
+        }
+
+        // Relación exacta de hundimiento
+        let porcentajeHundimiento = caladoVal_mm / puntalRef_mm;
+        porcentajeHundimiento = Math.min(Math.max(porcentajeHundimiento, 0), 1);
+        
+        shipModel.position.y = (window.shipModelHeight / 2) - (window.shipModelHeight * porcentajeHundimiento);
+    }
+}
+
+// Event Listeners 3D
+document.getElementById('calado').addEventListener('input', updateShipDraft);
+['eslora', 'manga', 'puntal'].forEach(id => {
+    document.getElementById(id).addEventListener('input', createOrUpdateBlock);
+});
+
+window.addEventListener('resize', () => {
+    camera.aspect = viewerContainer.clientWidth / viewerContainer.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(viewerContainer.clientWidth, viewerContainer.clientHeight);
+});
+
+
+// ==========================================
+// 2. TU LÓGICA V16 ORIGINAL INTACTA
+// ==========================================
+let movimientos=[];
+let graficaObj;
+
+function degToRad(deg) { return deg * Math.PI / 180; }
+
+function inicializarTablas() {
+    const delta = parseFloat(document.getElementById('delta').value);
+    const d = parseFloat(document.getElementById('d').value);
+    const pesoBase = parseFloat(document.getElementById('peso').value);
+    const numCargas = parseInt(document.getElementById('numCargas').value) || 3;
+
+    const pesos = Array.from({length: numCargas}, (_, i) => pesoBase*(i+1));
+    movimientos = [];
+
+    const tbodyB = document.querySelector('#tablaBaborEstribor tbody');
+    tbodyB.innerHTML='';
+    const angulosPos = pesos.map((_, i) => 0.88*(i+1));
+    pesos.forEach((w, i) => {
+        const tr = document.createElement('tr');
+        const thetaInput = document.createElement('input');
+        thetaInput.type='number';
+        thetaInput.step='0.01';
+        thetaInput.value=angulosPos[i];
+        thetaInput.classList.add('theta', 'form-control', 'p-1', 'm-0');
+        
+        thetaInput.addEventListener('input', (e) => {
+            calcularTablas();
+            updateShipHeel(parseFloat(e.target.value) || 0);
+        });
+        thetaInput.addEventListener('focus', (e) => {
+            updateShipHeel(parseFloat(e.target.value) || 0);
+        });
+
+        w = parseFloat((w).toFixed(1)); 
+        const wd = w*d;
+        const deltaTan = delta*Math.tan(degToRad(thetaInput.value));
+        tr.innerHTML = `<td>${i+1}</td><td>${w}</td><td>${d}</td><td>${wd.toFixed(2)}</td><td>${delta}</td><td></td><td>${deltaTan.toFixed(4)}</td>`;
+        tr.cells[5].appendChild(thetaInput);
+        tbodyB.appendChild(tr);
+    });
+
+    const tbodyE = document.querySelector('#tablaEstriborBabor tbody');
+    tbodyE.innerHTML='';
+    const angulosNeg = pesos.map((_, i) => -(0.87*(i+1)));
+    pesos.forEach((w, i) => {
+        const tr = document.createElement('tr');
+        const thetaInput = document.createElement('input');
+        thetaInput.type='number';
+        thetaInput.step='0.01';
+        thetaInput.value=angulosNeg[i];
+        thetaInput.classList.add('theta', 'form-control', 'p-1', 'm-0');
+        
+        thetaInput.addEventListener('input', (e) => {
+            calcularTablas();
+            updateShipHeel(parseFloat(e.target.value) || 0);
+        });
+        thetaInput.addEventListener('focus', (e) => {
+            updateShipHeel(parseFloat(e.target.value) || 0);
+        });
+
+        w = parseFloat((w).toFixed(1)); 
+        const wd = -w*d;
+        const deltaTan = -delta*Math.tan(degToRad(Math.abs(thetaInput.value)));
+        tr.innerHTML = `<td>${i+1}</td><td>${-w}</td><td>${d}</td><td>${wd.toFixed(2)}</td><td>${delta}</td><td></td><td>${deltaTan.toFixed(4)}</td>`;
+        tr.cells[5].appendChild(thetaInput);
+        tbodyE.appendChild(tr);
+    });
+
+    calcularTablas();
+}
+
+function calcularTablas() {
+    const delta = parseFloat(document.getElementById('delta').value);
+    const KMt = parseFloat(document.getElementById('KMt').value);
+    const d = parseFloat(document.getElementById('d').value);
+    movimientos = [];
+
+    const tbodyB = document.querySelector('#tablaBaborEstribor tbody');
+    const tablaBabor = [];
+    tbodyB.querySelectorAll('tr').forEach(tr=>{
+        const w = parseFloat(tr.cells[1].textContent);
+        const theta = parseFloat(tr.querySelector('input.theta').value);
+        const wd = w*d;
+        const deltaTan = delta*Math.tan(degToRad(theta));
+        tr.cells[3].textContent = wd.toFixed(2);
+        tr.cells[6].textContent = deltaTan.toFixed(4);
+        tablaBabor.push({mov:'Babor → Estribor', w, d, wd, delta, theta, deltaTan});
+        movimientos.push({mov:'Babor → Estribor', w, d, wd, delta, theta, deltaTan});
+    });
+
+    const tbodyE = document.querySelector('#tablaEstriborBabor tbody');
+    const tablaEstribor = [];
+    tbodyE.querySelectorAll('tr').forEach(tr=>{
+        const w = parseFloat(tr.cells[1].textContent);
+        const theta = parseFloat(tr.querySelector('input.theta').value);
+        const wd = w*d;
+        const deltaTan = delta*Math.tan(degToRad(theta));
+        tr.cells[3].textContent = wd.toFixed(2);
+        tr.cells[6].textContent = deltaTan.toFixed(4);
+        tablaEstribor.push({mov:'Estribor → Babor', w, d, wd, delta, theta, deltaTan});
+        movimientos.push({mov:'Estribor → Babor', w, d, wd, delta, theta, deltaTan});
+    });
+
+    const y1 = tablaBabor[0].deltaTan, y2 = tablaBabor[tablaBabor.length-1].deltaTan;
+    const x1 = tablaBabor[0].wd, x2 = tablaBabor[tablaBabor.length-1].wd;
+    const pendiente = (y2 - y1) / (x2 - x1);
+    document.getElementById('pendiente').textContent = `Pendiente: ${pendiente.toFixed(8)}`;
+
+    const GMt = 1/pendiente;
+    const KG = KMt* 1000 - GMt;
+    window.GMt = GMt;
+    window.KG = KG;
+    document.getElementById('GMt').textContent = `GMt: ${GMt.toFixed(3)} mm`;
+    document.getElementById('KG').textContent = `KG: ${KG.toFixed(3)} mm`;
+
+    const lineaPendiente = [{x:x1, y:y1},{x:x2, y:y2}];
+    const ctx = document.getElementById('grafica').getContext('2d');
+    if(graficaObj) graficaObj.destroy();
+    graficaObj = new Chart(ctx, {
+        type:'line',
+        data:{datasets:[
+            {label:'Δ·tanθ vs w·d', data:movimientos.map(m=>({x:m.wd,y:m.deltaTan})), borderColor:'red', backgroundColor:'rgba(255,0,0,0.2)', fill:false, tension:0.1},
+            {label:'Línea de pendiente', data:lineaPendiente, borderColor:'blue', borderDash:[5,5], fill:false, pointRadius:0}
+        ]},
+        options:{responsive:true, animation:{duration:1000}, plugins:{legend:{display:true}}, scales:{x:{type:'linear', title:{display:true,text:'w·d (positivo a estribor, negativo a babor)'}}, y:{title:{display:true,text:'Δ·tanθ'}}}}
+    });
+}
+
+['delta','KMt','d','peso','numCargas'].forEach(id => {
+    document.getElementById(id).addEventListener('input', inicializarTablas);
+});
+
+document.getElementById('generarPDF').addEventListener('click', ()=>{
+    if(movimientos.length===0){alert("Primero modifica algún input"); return;}
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p','mm','a4');
+    doc.setFontSize(16); doc.setFont(undefined,'bold');
+    doc.text("Práctica de Estabilidad – Cálculo KG",105,15,null,null,'center');
+    doc.setFontSize(10); doc.text("Fecha: "+new Date().toLocaleString(),15,25);
+
+    const delta=parseFloat(document.getElementById('delta').value);
+    const KMt=parseFloat(document.getElementById('KMt').value);
+    const calado = document.getElementById('calado').value;
+    const eslora = document.getElementById('eslora').value;
+    const manga = document.getElementById('manga').value;
+    const puntal = document.getElementById('puntal').value;
+
+    doc.autoTable({startY:35, head:[['Concepto','Valor']], body:[
+        ['Δ', delta + ' kg'],
+        ['Dimensiones (L x B x D)', `${eslora} x ${manga} x ${puntal} m`],
+        ['Calado', calado + ' mm'],
+        ['KMt', KMt + ' m'],
+        ['Pendiente', window.GMt? (1/window.GMt).toFixed(8):'--'],
+        ['GMt', window.GMt.toFixed(3) + ' mm'],
+        ['KG', window.KG.toFixed(3) + ' mm']
+    ], theme:'grid', headStyles:{fillColor:[52,73,94], textColor:255,fontStyle:'bold'},styles:{fontSize:10}});
+
+    doc.autoTable({startY:doc.lastAutoTable.finalY+10, head:[['Movimiento','w','d','w·d','Δ','θ','Δ·tanθ']],
+        body:movimientos.filter(m=>m.mov==="Babor → Estribor").map(m=>[m.mov,m.w,m.d,m.wd.toFixed(2),m.delta,m.theta,m.deltaTan.toFixed(4)]),
+        theme:'striped', headStyles:{fillColor:[44,62,80], textColor:255,fontStyle:'bold'}, styles:{fontSize:10,halign:'right'}, columnStyles:{0:{halign:'left'}}
+    });
+
+    doc.autoTable({startY:doc.lastAutoTable.finalY+5, head:[['Movimiento','w','d','w·d','Δ','θ','Δ·tanθ']],
+        body:movimientos.filter(m=>m.mov==="Estribor → Babor").map(m=>[m.mov,m.w,m.d,m.wd.toFixed(2),m.delta,m.theta,m.deltaTan.toFixed(4)]),
+        theme:'striped', headStyles:{fillColor:[44,62,80], textColor:255,fontStyle:'bold'}, styles:{fontSize:10,halign:'right'}, columnStyles:{0:{halign:'left'}}
+    });
+
+    const canvas=document.getElementById('grafica');
+    const chartImg=canvas.toDataURL('image/png');
+    doc.addPage();
+    doc.setFontSize(12); doc.setFont(undefined,'bold');
+    doc.text("Gráfica Δ·tanθ vs w·d",105,15,null,null,'center');
+    doc.addImage(chartImg,'PNG',15,25,180,100);
+    doc.save("Reporte_Practica_KG_TanTheta.pdf");
+});
+
+window.onload = () => {
+    init3D();
+    inicializarTablas();
+};
+</script>
+</body>
+</html>
